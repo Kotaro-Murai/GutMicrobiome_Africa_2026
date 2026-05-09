@@ -8,6 +8,11 @@ This repository provides:
 - Figure- and table-generating scripts corresponding to the manuscript.
 - A transparent and reproducible analysis workflow.
 
+## System Requirements
+All statistical analyses and visualizations were performed using **R version 4.3.3**. 
+The following R packages were used in this study: 
+tidyverse (v2.0.0); patchwork (v1.3.1); ggpubr (v0.6.1); rnaturalearth (v1.0.1); sf (v1.0.21); vegan (v2.7-1); lme4 (v1.1.37); lmerTest (v3.1.3); emmeans (v1.11.1); ggtree (v3.10.1); ggtreeExtra (v1.12.0); psych (v2.5.6); clusterProfiler (v4.10.1); KEGGREST (v1.42.0); rotl (v3.1.0); and ape (v5.8.1).
+
 ## Repository Structure
 ```text
 .
@@ -40,9 +45,3 @@ This repository provides:
 │   ├── Supple_plot_flagellar_heatmap.R      
 │   └── Supple_phylogenetic_distribution.R          
 └── README.md
-
-
-## System Requirements
-All statistical analyses and visualizations were performed using **R version 4.3.3**. 
-The following R packages were used in this study: 
-tidyverse (v2.0.0); patchwork (v1.3.1); ggpubr (v0.6.1); rnaturalearth (v1.0.1); sf (v1.0.21); vegan (v2.7-1); lme4 (v1.1.37); lmerTest (v3.1.3); emmeans (v1.11.1); ggtree (v3.10.1); ggtreeExtra (v1.12.0); psych (v2.5.6); clusterProfiler (v4.10.1); KEGGREST (v1.42.0); rotl (v3.1.0); and ape (v5.8.1).
