@@ -1,5 +1,5 @@
 # ==============================================================================
-# Script: 10_16s_Map_Gastranaerophilales.R
+# Script: 10_16s_map_Gastranaerophilales.R
 # Description: Generates map and bar chart of Gastranaerophilales prevalence 
 #              (Figure 3a) using pre-processed 16S rRNA sequencing data.
 # Author: Kotaro Murai

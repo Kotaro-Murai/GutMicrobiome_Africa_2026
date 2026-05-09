@@ -1,5 +1,5 @@
 # ==============================================================================
-# Script: 06_Lollipop_Species.R
+# Script: 06_lollipop_Species.R
 # Description: Species-level Lollipop Plot (Figure 2b).
 # ==============================================================================
 

@@ -1,5 +1,5 @@
 # ==============================================================================
-# Script: 12_Gastranaerophilales_LMM_cofactor.R
+# Script: 12_Gastranaerophilales_lmm_cofactor.R
 # Description: LMM Forest Plot of Gastranaerophilales associations (Figure 3c) &
 #              Diet correlation Barplots (Figure 3d, Metagenome only).
 #              16S rRNA diet correlations are saved as a supplementary figure.

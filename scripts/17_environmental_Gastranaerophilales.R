@@ -1,5 +1,5 @@
 # ==============================================================================
-# Script: 17_environmental_absence.R
+# Script: 17_environmental_Gastranaerophilales.R
 # Description: Demonstrates the global absence of the target order 
 #              (Gastranaerophilales) across diverse environmental and marine 
 #              datasets. Figure 5b.

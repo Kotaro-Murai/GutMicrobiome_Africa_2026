@@ -1,5 +1,5 @@
 # ==============================================================================
-# Script: 11_lifestyle_location.R
+# Script: 11_lifestyle_location_Gastranaerophilales.R
 # Description: Combined Boxplot of Gastranaerophilales abundance by Lifestyle 
 #              (Left) and Location faceted by Lifestyle (Right). (Figure 3b)
 # ==============================================================================

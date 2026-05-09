@@ -1,5 +1,5 @@
 # ==============================================================================
-# Script: 15_functional_enrichment_gastranaerophilales.R
+# Script: 15_functional_enrichment_analysis.R
 # Description: Identify Gastranaerophilales-specific functional features.
 #              Figure 4b: KEGG Pathway Enrichment Analysis
 #              Figure 4c: Top Enriched KOs (Prevalence Comparison)

@@ -34,7 +34,8 @@ This repository provides:
 │   ├── 13_food_correlation.R
 │   ├── 14_pcoa_Cyanobacteria_UHGG.R
 │   ├── 15_functional_enrichment_gastranaerophilales.R
-│   ├── 16_final_figures.R
+│   ├── 16_phylogeny_gastranaerophilales.R
+│   ├── 17_environmental_Gastranaerophilales.R
 │   ├── Supple_lifestyle_location_prevalence.R
 │   ├── Supple_plot_flagellar_heatmap.R      
 │   └── Supple_phylogenetic_distribution.R          
