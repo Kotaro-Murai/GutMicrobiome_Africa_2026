@@ -4,8 +4,8 @@
 #              gene clusters of the UHGG bacterial species representatives:
 #              Gastranaerophilales vs other bacteria (two-sided Fisher's exact test, BH;
 #              FDR < 0.05 and |prevalence difference| > 0.3) (Supplementary Table 17).
-# Input: data/cluster_mining/genome_summary_for_local.tsv
-#        data/cluster_mining/genome_feature_presence_for_local.tsv
+# Input: data/uhgg_gene_cluster_summary.tsv
+#        data/uhgg_gene_cluster_presence.tsv
 #        data/genomes-all_metadata.tsv.gz, data/genome_ko_matrix_species_rep_uhgg.csv.gz
 # Output: results/tables/Supplementary_Table17_BGC_MGC.csv
 #         results/tables/Supplementary_Table_UHGG_BGC_MGC_Genome_Summary.csv
@@ -17,11 +17,10 @@ library(tidyverse)
 dir.create("results/tables", showWarnings = FALSE, recursive = TRUE)
 
 # Input files
-dir_smash        <- "data/cluster_mining"
 file_uhgg_meta   <- "data/genomes-all_metadata.tsv.gz"
 file_ko_matrix   <- "data/genome_ko_matrix_species_rep_uhgg.csv.gz"  # defines the genome set
-file_summary     <- file.path(dir_smash, "genome_summary_for_local.tsv")
-file_features    <- file.path(dir_smash, "genome_feature_presence_for_local.tsv")
+file_summary     <- "data/uhgg_gene_cluster_summary.tsv"
+file_features    <- "data/uhgg_gene_cluster_presence.tsv"
 
 # Parameters (thresholds identical to Figure 4, 14_Fig4bc_functional_enrichment.R)
 TARGET_ORDER         <- "o__Gastranaerophilales"
