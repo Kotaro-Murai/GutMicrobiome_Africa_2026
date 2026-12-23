@@ -10,10 +10,11 @@
 #              enriched against every order with >= 5 genomes and absent from smaller orders.
 #              Panels: a PCoA of KO presence/absence; b mean coverage of the Figure 4b
 #              pathways per order; c prevalence of the Figure 4c KOs per order; d prevalence
-#              of the top 20 Gastranaerophilales-specific KOs per order.
+#              of the top 10 Gastranaerophilales-specific KOs per order.
 # Input: data/vampirovibrionia_representatives.tsv, data/genome_ko_presence_absence.tsv
 #        data/manual_ko_labels.csv, data/kegg/
 #        results/tables/Supplementary_Table15_KEGG_Enrichment.csv (from 14)
+#        results/tables/Supplementary_Table16_KO_Stats.csv (from 14)
 # Output: results/figures/Supplementary_Figure10_Vampirovibrionia
 #         results/tables/Supplementary_Table18_Vampirovibrionia_Genomes.csv
 #         results/tables/Supplementary_Table_Vampirovibrionia_KO_Stats.csv
@@ -40,7 +41,8 @@ dir.create("results/tables", showWarnings = FALSE, recursive = TRUE)
 file_meta <- "data/vampirovibrionia_representatives.tsv"
 file_ko_matrix <- "data/genome_ko_presence_absence.tsv"
 file_manual_labels <- "data/manual_ko_labels.csv"
-file_fig4b_enrich <- "results/tables/Supplementary_Table15_KEGG_Enrichment.csv"  # from 15_*.R
+file_fig4b_enrich <- "results/tables/Supplementary_Table15_KEGG_Enrichment.csv"  # from 14_*.R
+file_fig4c_stats <- "results/tables/Supplementary_Table16_KO_Stats.csv"          # from 14_*.R
 
 TARGET_ORDER <- "Gastranaerophilales"
 MIN_ORDER_GENOMES <- 5     # smaller orders are not tested; a specific KO must be absent from them
@@ -279,7 +281,7 @@ p_pcoa <- ggplot(pcoa_df, aes(PCoA1, PCoA2, color = Order)) +
   theme_nature(base_size = 6) +
   # Legend below the panel, without taking layout space
   theme(legend.text = element_text(size = 6), legend.position = "inside",
-        legend.position.inside = c(0.5, -0.2), legend.justification = c(0.5, 1),
+        legend.position.inside = c(0.35, -0.2), legend.justification = c(0.5, 1),
         legend.key.size = unit(2.5, "mm"), legend.margin = margin(0, 0, 0, 0),
         legend.background = element_blank())
 
@@ -288,13 +290,27 @@ p_pcoa <- ggplot(pcoa_df, aes(PCoA1, PCoA2, color = Order)) +
 # the smallest prevalence difference against any order)
 manual_labels <- read_csv(file_manual_labels, show_col_types = FALSE)
 
-kegg_ko <- kegg_list_ko()
-names(kegg_ko) <- sub("ko:", "", names(kegg_ko))
-auto_label <- function(ko) {
-  desc <- kegg_ko[ko]
-  sym <- str_trim(str_split_i(desc, ";", 1))
-  # Gene symbol only
-  if_else(is.na(desc), ko, sprintf("*%s*", str_split_i(sym, ",", 1)))
+# Labels longer than `width` characters are folded into two lines at the space that
+# gives the most even lines (never inside the gene name), to keep the panels wide
+wrap_label <- function(label, width = 32) {
+  map_chr(label, function(x) {
+    if (nchar(str_remove_all(x, "\\*")) <= width) return(x)
+    spaces <- str_locate_all(x, " ")[[1]][, "start"]
+    gene_end <- coalesce(str_locate(x, " \\(")[1, "start"], 0L)
+    spaces <- spaces[spaces >= gene_end]
+    if (length(spaces) == 0) return(x)
+    pos <- spaces[which.min(abs(2 * spaces - nchar(x)))]
+    paste0(str_sub(x, 1, pos - 1), "<br>", str_sub(x, pos + 1))
+  })
+}
+
+# "*gene* (short description)" from data/manual_ko_labels.csv, as in Figure 4c
+ko_label <- function(ko) {
+  label <- manual_labels$Manual_Label[match(ko, manual_labels$KO)]
+  if (anyNA(label)) {
+    stop("Add a label to ", file_manual_labels, " for: ", paste(ko[is.na(label)], collapse = ", "))
+  }
+  wrap_label(label)
 }
 
 order_short <- setNames(sprintf("%s (%d)", order_counts$Order, order_counts$N_genomes),
@@ -315,18 +331,21 @@ plot_prevalence_heatmap <- function(ko_labels, prev_df = order_prevalence) {
     scale_x_discrete(labels = order_short) +
     labs(x = NULL, y = NULL) +
     theme_nature(base_size = 6) +
-    theme(axis.text.y = element_markdown(size = 6),
+    theme(axis.text.y = element_markdown(size = 6, hjust = 1, halign = 1, lineheight = 1),
           axis.text.x = element_text(angle = 60, hjust = 1, size = 6),
           legend.position = "bottom",
           legend.key.height = grid::unit(2, "mm"))
 }
 
-fig4c_kos <- manual_labels %>%
-  rename(KO_ID = KO, Label = Manual_Label) %>%
+# Same KO selection as Figure 4c (FDR < 0.05, top 10 by prevalence difference)
+stopifnot(file.exists(file_fig4c_stats))
+fig4c_kos <- read_csv(file_fig4c_stats, show_col_types = FALSE) %>%
+  filter(Genome_Set == "All genomes", FDR < 0.05) %>%
+  slice_max(Prevalence_Difference, n = 10, with_ties = FALSE) %>%
+  select(KO_ID) %>%
   left_join(stats_all %>% select(KO_ID, Category, Pooled_Difference), by = "KO_ID") %>%
-  filter(!is.na(Category)) %>%
-  # Gene symbol only; Gastranaerophilales-specific KOs in bold
-  mutate(Label = str_remove(Label, "\\s*\\(.*\\)$"),
+  # Gastranaerophilales-specific KOs in bold
+  mutate(Label = ko_label(KO_ID),
          Label = if_else(Category == "Gastranaerophilales-specific",
                          paste0("**", Label, "**"), Label)) %>%
   arrange(Category != "Gastranaerophilales-specific", desc(Pooled_Difference)) %>%
@@ -334,8 +353,8 @@ fig4c_kos <- manual_labels %>%
 
 top_specific_kos <- stats_all %>%
   filter(Order_Resolved_Specific) %>%
-  slice_max(Min_Difference_vs_Orders, n = 20, with_ties = FALSE) %>%
-  transmute(KO_ID, Label = auto_label(KO_ID))
+  slice_max(Min_Difference_vs_Orders, n = 10, with_ties = FALSE) %>%
+  transmute(KO_ID, Label = ko_label(KO_ID))
 
 # --- (b) Figure 4b pathways across orders ---
 # Same pathway selection as Figure 4b (FDR < 0.05, top 10 by fold enrichment).
@@ -379,7 +398,7 @@ fig4b_paths %>%
 # Bold: FDR < 0.05 also against the other Vampirovibrionia
 fig4b_path_labels <- fig4b_paths %>%
   left_join(vampiro_path_fdr, by = "Pathway_ID") %>%
-  mutate(Label = Pathway,
+  mutate(Label = wrap_label(Pathway),
          Label = if_else(coalesce(Vampirovibrionia_Pooled_FDR < SIG_FDR, FALSE),
                          paste0("**", Label, "**"), Label)) %>%
   select(KO_ID = Pathway_ID, Label)
@@ -391,22 +410,24 @@ p_heat_fig4b <- plot_prevalence_heatmap(
 p_heat_fig4c <- plot_prevalence_heatmap(fig4c_kos)
 p_heat_specific <- plot_prevalence_heatmap(top_specific_kos)
 
-# One prevalence legend for b-d, left of the KO names of d
-prev_legend_left_of_d <- theme(
-  legend.position = "inside", legend.position.inside = c(-0.3, 1),
-  legend.justification = c(1, 1), legend.direction = "vertical",
+# One prevalence legend for b-d, below the KO names of d; the left margin
+# of the KO names separates them from the panel letter
+prev_legend_below_d <- theme(
+  axis.text.y = element_markdown(margin = margin(r = 1.2, l = 8)),
+  legend.position = "inside", legend.position.inside = c(-0.24, -0.12),
+  legend.justification = c(1, 1), legend.direction = "horizontal",
   legend.title.position = "top", legend.title = element_text(size = 6, hjust = 0),
-  legend.key.width = unit(2, "mm"), legend.key.height = unit(5, "mm"),
+  legend.key.width = unit(4, "mm"), legend.key.height = unit(2, "mm"),
   legend.margin = margin(0, 0, 0, 0), legend.background = element_blank())
 no_legend <- theme(legend.position = "none")
 # 2 x 2 grid; free(type = "label") keeps the PCoA axis titles next to its axes
 p_combined <- wrap_plots(A = free(p_pcoa, type = "label"), B = p_heat_fig4b + no_legend,
-                         C = p_heat_fig4c + no_legend, D = p_heat_specific + prev_legend_left_of_d,
-                         design = "AB\nCD", heights = c(1.3, 2)) +
+                         C = p_heat_fig4c + no_legend, D = p_heat_specific + prev_legend_below_d,
+                         design = "AB\nCD", heights = c(1, 1)) +
   plot_annotation(tag_levels = "a") &
   supp_tag_theme
 
 outfile <- "results/figures/Supplementary_Figure10_Vampirovibrionia"
-save_supp_figure(p_combined, outfile, width = 180, height = 190)
+save_supp_figure(p_combined, outfile, width = 180, height = 165)
 
 cat("Successfully saved Vampirovibrionia comparative analysis!\n")
