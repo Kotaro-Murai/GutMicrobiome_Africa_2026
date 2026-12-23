@@ -4,3 +4,6 @@ figures/
 *.RData
 *.Rhistory
 .DS_Store
+
+# KEGG tables: download with scripts/00_fetch_kegg_reference.R
+data/kegg/

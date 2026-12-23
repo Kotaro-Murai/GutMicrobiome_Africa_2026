@@ -1,8 +1,10 @@
 # ==============================================================================
 # Script: 00_prepare_16s_data.R
-# Description: Filter raw metadata and taxonomic count table to define the 16S 
-#              cohort. Converts raw counts to relative abundance and exports 
-#              compressed processed data for downstream analysis.
+# Description: Define the 16S rRNA cohort: exclude projects on infants or mice,
+#              with mean read length < 100 bp or not from stool, and samples without a
+#              country; convert read counts to relative abundance.
+# Input: data/projects.csv.gz, data/sample_metadata.tsv.gz, data/taxonomic_table.csv.gz
+# Output: data/16s_metadata_processed.tsv.gz, data/16s_taxonomic_table_processed.csv.gz
 # ==============================================================================
 
 library(tidyverse)
@@ -51,26 +53,26 @@ tax_file_out <- "data/16s_taxonomic_table_processed.csv.gz"
 if (file.exists(tax_file_out)) file.remove(tax_file_out)
 
 process_and_write_chunk <- function(chunk, pos) {
-  ids <- chunk[[2]] 
+  ids <- chunk[[2]]
   keep_idx <- which(ids %in% valid_ids)
-  
+
   if (length(keep_idx) > 0) {
     chunk_sub <- chunk[keep_idx, ]
-    
+
     meta_cols <- chunk_sub[, 1:2]
     count_cols <- chunk_sub[, -c(1, 2)]
-    
+
     total_reads <- rowSums(count_cols, na.rm = TRUE)
-    total_reads[total_reads == 0] <- 1 
-    
+    total_reads[total_reads == 0] <- 1
+
     rel_abund <- sweep(count_cols, 1, total_reads, "/")
-    
+
     chunk_out <- bind_cols(meta_cols, rel_abund)
-    
+
     write_csv(
-      chunk_out, 
-      file = tax_file_out, 
-      append = TRUE, 
+      chunk_out,
+      file = tax_file_out,
+      append = TRUE,
       col_names = (pos == 1)
     )
   }
