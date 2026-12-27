@@ -217,6 +217,7 @@ supp_table_14 <- uhgg_rep %>%
   ) %>%
   arrange(Phylum, Class, Order, Family, Genus, Species)
 
+# TableS14_annotation_coverage.R adds the protein count and eggNOG coverage columns
 write_csv(supp_table_14, "results/tables/Supplementary_Table14_UHGG_Genomes.csv")
 
 cat("Successfully saved Supplementary Table 14!\n")

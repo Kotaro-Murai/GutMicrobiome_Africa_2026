@@ -78,7 +78,6 @@ pca_country <- tibble(x = d.pr$x[, 1], y = d.pr$x[, 2]) %>%
 
 # Country labels and bold income-category labels (at the centroid of each
 # category's countries) are repelled together, so that neither overlaps the other.
-# Category labels have no leader line and a white halo (bg.r = 0.15).
 label_df <- bind_rows(
   pca_country %>%
     transmute(x.mean, y.mean, label = country_label, Income,

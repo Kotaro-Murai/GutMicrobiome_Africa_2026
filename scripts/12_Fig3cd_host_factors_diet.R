@@ -14,7 +14,6 @@
 #         results/figures/Supplementary_Figure06_Disease_by_Study, Supplementary_Figure07_Diet_16S
 #         results/tables/Supplementary_Table12_Disease_Models.csv
 #         results/tables/Supplementary_Table13_Diet_Correlations.csv
-#         results/tables/Supplementary_Table_Disease_by_Study.csv
 # Run after: 09_Fig3a_prevalence_map_metagenome.R, 10_Fig3a_prevalence_map_16s.R
 # ==============================================================================
 
@@ -170,10 +169,7 @@ disease_df <- case_control_df %>%
 # Per-study case-control comparisons (Supplementary Figure)
 per_study_df <- case_control_df %>%
   group_by(disease = case_disease, study) %>%
-  group_modify(~ bind_cols(
-    tibble(N_Cases = sum(.x$case == 1), N_Controls = sum(.x$case == 0)),
-    fit_case_control(.x)
-  )) %>%
+  group_modify(~ fit_case_control(.x)) %>%
   ungroup()
 
 print(disease_df %>% select(disease, N_Studies, N_Cases, N_Controls, estimate, p.value, FDR) %>% arrange(estimate), n = Inf)
@@ -286,14 +282,12 @@ cat("Calculating FAOSTAT diet correlations...\n")
 
 ## Function to calculate correlation
 calc_faostat_cor <- function(d){
-  res <- list()
-
   md <- read.delim("data/FAOSTAT.food_g_capita_day.11-14-2025.tsv", row.names = 1, check.names = F) %>% t() %>% data.frame(check.names = F)
   rownames(md) <- rownames(md) %>% str_replace_all("\\.", " ") %>% str_squish()
   rownames(md) <- rownames(md) %>%
     str_replace("^C.{1,3}te d Ivoire$", "Cote d'Ivoire") %>%   # any encoding of "ô"
     str_replace("^Guinea Bissau$", "Guinea-Bissau") %>%
-    str_replace("^Congo$", "Republic of Congo")       # FAOSTAT "Congo" = Republic of Congo; DRC is absent from this file
+    str_replace("^Congo$", "Republic of Congo")
 
   keep1 <- rownames(md) %in% d$country
   keep2 <- d$country %in% rownames(md)
@@ -324,10 +318,7 @@ calc_faostat_cor <- function(d){
     )
   df$n <- nrow(d)
 
-  res[[1]] <- df
-  res[[2]] <- md %>% rownames_to_column("country") %>% gather("key", "value", -country) %>% left_join(d, by = "country")
-
-  return(res)
+  return(df)
 }
 
 ## Run correlation analysis (countries with > 20 samples in both datasets)
@@ -341,13 +332,11 @@ read_country_prevalence <- function(file) {
 }
 d_metag <- read_country_prevalence("results/tables/Supplementary_Table05_Country_Prevalence.csv") %>%
   filter(n > 20)
-cor.metag <- calc_faostat_cor(d_metag)
-df_metag <- cor.metag[[1]] %>% mutate(data = "Metagenome")
+df_metag <- calc_faostat_cor(d_metag) %>% mutate(data = "Metagenome")
 
 d_16s <- read_country_prevalence("results/tables/Supplementary_Table11_16S_Country_Prevalence.csv") %>%
   filter(n > 20)
-cor.16s <- calc_faostat_cor(d_16s)
-df_16s <- cor.16s[[1]] %>% mutate(data = "16S rRNA")
+df_16s <- calc_faostat_cor(d_16s) %>% mutate(data = "16S rRNA")
 
 # Figure 3d: positive correlations with FDR < 0.1
 diet.list.metag <- df_metag %>% filter(ast != "" & r > 0) %>% pull(diet)
@@ -425,12 +414,6 @@ supp_table_12 <- bind_rows(
               T_statistic = statistic, P_value = p.value, FDR)
 ) %>%
   arrange(Model_Category, desc(Estimate))
-
-supp_table_per_study <- per_study_df %>%
-  transmute(Disease = disease, Study = study, N_Cases, N_Controls,
-            Estimate = estimate, Conf_Low = conf.low, Conf_High = conf.high, P_value = p.value) %>%
-  arrange(Disease, Study)
-write_csv(supp_table_per_study, "results/tables/Supplementary_Table_Disease_by_Study.csv")
 
 write_csv(supp_table_12, "results/tables/Supplementary_Table12_Disease_Models.csv")
 

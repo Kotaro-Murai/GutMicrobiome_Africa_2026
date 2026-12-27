@@ -23,4 +23,4 @@ Some scripts use the output of earlier ones; running them in file-name order wor
 
 ## Requirements
 
-R 4.3.3 with tidyverse, data.table, countrycode, httr2, xml2, lmerTest, emmeans, broom, broom.mixed, psych, vegan, future, furrr, clusterProfiler, KEGGREST, ape, rotl, treeio, ggtree, ggtreeExtra, dendextend, patchwork, ggpubr, ggrepel, ggtext, ggnewscale, ggh4x, ggthemes, scales, RColorBrewer, sf, rnaturalearth and rnaturalearthdata.
+R 4.3.3 with tidyverse, data.table, countrycode, httr2, lmerTest, emmeans, broom, broom.mixed, psych, vegan, future, furrr, clusterProfiler, KEGGREST, ape, rotl, treeio, ggtree, ggtreeExtra, dendextend, patchwork, ggpubr, ggrepel, ggtext, ggnewscale, ggh4x, ggthemes, scales, RColorBrewer, sf, rnaturalearth and rnaturalearthdata.

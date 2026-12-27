@@ -11,7 +11,7 @@
 #        data/mOTUs_3.0.0_GTDB_tax.tsv.gz
 #        results/tables/Supplementary_Table05_Country_Prevalence.csv (from 09)
 # Output: results/figures/Supplementary_Figure14_Environmental_Geography
-#         results/tables/Supplementary_Table_Environmental_Geography.csv
+#         results/tables/Supplementary_Table_Environmental_Geography.csv (detection by region)
 # Run after: 09_Fig3a_prevalence_map_metagenome.R
 # ==============================================================================
 
@@ -25,9 +25,8 @@ library(scales)
 source("scripts/00_plot_styles.R")
 
 outdir <- "results/figures/"
-tabdir <- "results/tables/"
 dir.create(outdir, showWarnings = FALSE, recursive = TRUE)
-dir.create(tabdir, showWarnings = FALSE, recursive = TRUE)
+dir.create("results/tables", showWarnings = FALSE, recursive = TRUE)
 
 # Global Parameters (same as 16)
 TARGET_ORDER <- "Gastranaerophilales"
@@ -117,9 +116,6 @@ df_analysis <- df_analysis %>%
     Region = replace_na(Region, NOT_ASSIGNED)
   )
 
-cat("\nLocations not assigned to a country/region:\n")
-print(df_analysis %>% filter(Region == NOT_ASSIGNED) %>% count(Biome_Group, geographic_location, sort = TRUE), n = 50)
-
 region_levels <- c("Sub-Saharan Africa", "Middle East & North Africa", "South Asia",
                    "East Asia & Pacific", "Europe & Central Asia",
                    "Latin America & Caribbean", "North America", NOT_ASSIGNED)
@@ -149,8 +145,6 @@ summarise_detection <- function(df) {
   df %>%
     summarise(
       n_Samples   = n(),
-      n_Studies   = n_distinct(study_code),
-      n_Countries = n_distinct(iso3, na.rm = TRUE),
       n_Detected  = sum(Detected_Target),
       .groups = "drop"
     ) %>%
@@ -160,9 +154,9 @@ summarise_detection <- function(df) {
 
 
 # ==============================================================================
-# 3. Tables
+# 3. Detection Rates
 # ==============================================================================
-cat("\nBuilding supplementary tables...\n")
+cat("\nCalculating detection rates...\n")
 
 # 3a. Biome x Region
 tab_region <- df_analysis %>%
@@ -174,23 +168,14 @@ tab_region <- df_analysis %>%
   mutate(Biome_Group = factor(Biome_Group, levels = target_biomes)) %>%
   arrange(Biome_Group, Region)
 
-# 3b. Biome x Country
-tab_country <- df_analysis %>%
-  filter(!is.na(iso3)) %>%
-  group_by(Biome_Group, Region, Country = geographic_location, iso3) %>%
-  summarise_detection() %>%
-  mutate(Biome_Group = factor(Biome_Group, levels = target_biomes)) %>%
-  arrange(Biome_Group, desc(n_Samples))
-
-# 3c. Wastewater by original environment material (console only)
-tab_ww_material <- df_analysis %>%
-  filter(Biome_Group == "Wastewater") %>%
-  group_by(Environment_Material = mat_clean) %>%
+# 3b. Wastewater x Country
+ww_country <- df_analysis %>%
+  filter(Biome_Group == "Wastewater", !is.na(iso3)) %>%
+  group_by(Region, Country = geographic_location, iso3) %>%
   summarise_detection() %>%
   arrange(desc(n_Samples))
 
-print(tab_region %>% filter(Biome_Group %in% c("Wastewater", "Soil")), n = Inf)
-print(tab_ww_material)
+write_csv(tab_region, "results/tables/Supplementary_Table_Environmental_Geography.csv")
 
 
 # ==============================================================================
@@ -249,8 +234,8 @@ human_prev <- read_csv(human_prev_file, show_col_types = FALSE) %>%
          Human_Prevalence = Positive_Samples / Total_Samples) %>%
   select(iso3, Human_Prevalence)
 
-ww_human <- tab_country %>%
-  filter(Biome_Group == "Wastewater", n_Samples >= MIN_SAMPLES_COUNTRY) %>%
+ww_human <- ww_country %>%
+  filter(n_Samples >= MIN_SAMPLES_COUNTRY) %>%
   inner_join(human_prev, by = "iso3")
 
 ct <- cor.test(ww_human$Prevalence, ww_human$Human_Prevalence, method = "spearman", exact = FALSE)
@@ -277,31 +262,7 @@ p_corr <- ggplot(ww_human, aes(x = Human_Prevalence * 100, y = Prevalence * 100)
 
 
 # ==============================================================================
-# 7. Export Table (Region- and Country-Level Detection)
-# ==============================================================================
-supp_table <- bind_rows(
-  tab_region %>%
-    mutate(Level = "Region"),
-  tab_country %>%
-    ungroup() %>%
-    left_join(human_prev, by = "iso3") %>%
-    mutate(Level = "Country",
-           In_Panel_c = Biome_Group == "Wastewater" & iso3 %in% ww_human$iso3)
-) %>%
-  select(Level, Biome = Biome_Group, Region, Country, ISO3 = iso3,
-         n_Samples, n_Studies, n_Countries, n_Detected,
-         Detection_Rate = Prevalence, CI95_Lower, CI95_Upper,
-         Fraction_of_Biome_Samples, Human_Gut_Prevalence = Human_Prevalence,
-         In_Panel_c) %>%
-  mutate(Level = factor(Level, levels = c("Region", "Country")),
-         Biome = factor(Biome, levels = target_biomes)) %>%
-  arrange(Level, Biome, Region, desc(n_Samples))
-
-write_csv(supp_table, paste0(tabdir, "Supplementary_Table_Environmental_Geography.csv"))
-
-
-# ==============================================================================
-# 8. Combine and Export Figure
+# 7. Combine and Export Figure
 # ==============================================================================
 p_final <- p_comp / (p_prev | p_corr) +
   plot_layout(heights = c(0.75, 1.5)) +

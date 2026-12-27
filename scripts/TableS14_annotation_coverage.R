@@ -1,72 +1,54 @@
 # ==============================================================================
 # Script: TableS14_annotation_coverage.R
 # Author: Kotaro Murai
-# Description: eggNOG annotation coverage (percentage of proteins annotated, MGnify)
-#              of the UHGG bacterial species representatives, comparing Gastranaerophilales
-#              with other bacteria (Wilcoxon rank-sum test, printed to the console).
-# Input: data/UHGG_species_rep_MGnify_annotation_coverage.csv
-#        data/genomes-all_metadata.tsv.gz, data/genome_ko_matrix_species_rep_uhgg.csv.gz
-# Output: results/tables/Supplementary_Table_Annotation_Coverage.csv
+# Description: Add the number of proteins and the eggNOG annotation coverage (percentage
+#              of proteins annotated, MGnify) to Supplementary Table 14, and compare the
+#              coverage between Gastranaerophilales and other bacteria (Wilcoxon rank-sum
+#              test, printed to the console).
+# Input: results/tables/Supplementary_Table14_UHGG_Genomes.csv,
+#        data/UHGG_species_rep_MGnify_annotation_coverage.csv
+# Output: results/tables/Supplementary_Table14_UHGG_Genomes.csv
+#         (adds N_Proteins and eggNOG_Coverage_Percent)
+# Run after: 13_Fig4a_genome_ko_pcoa.R
 # ==============================================================================
 
 library(tidyverse)
-library(data.table)
-
-# Create output directories if they do not exist
-dir.create("results/tables", showWarnings = FALSE, recursive = TRUE)
 
 # ==============================================================================
-# 1. Load Data & Define Groups (as in 14_Fig4bc_functional_enrichment.R)
+# 1. Add Annotation Coverage to Supplementary Table 14
 # ==============================================================================
 cat("Loading data...\n")
 
-coverage <- read_csv("data/UHGG_species_rep_MGnify_annotation_coverage.csv", show_col_types = FALSE)
+file_supp_table_14 <- "results/tables/Supplementary_Table14_UHGG_Genomes.csv"
 
-ko_genomes <- fread("data/genome_ko_matrix_species_rep_uhgg.csv.gz", select = 1)[[1]]
+coverage <- read_csv("data/UHGG_species_rep_MGnify_annotation_coverage.csv", show_col_types = FALSE) %>%
+  select(Species_Representative = Genome, N_Proteins = N_proteins,
+         eggNOG_Coverage_Percent = eggNOG_coverage)
 
-# Same genome set as 13 / 14 (bacterial genomes in the KO matrix)
-uhgg_rep <- read_tsv("data/genomes-all_metadata.tsv.gz", show_col_types = FALSE) %>%
-  filter(Genome == Species_rep, str_detect(Lineage, "d__Bacteria"),
-         Genome %in% ko_genomes)
+supp_table_14 <- read_csv(file_supp_table_14, show_col_types = FALSE) %>%
+  select(-any_of(c("N_Proteins", "eggNOG_Coverage_Percent"))) %>%
+  left_join(coverage, by = "Species_Representative")
 
-coverage_data <- uhgg_rep %>%
-  mutate(
-    Phylum  = str_remove(str_extract(Lineage, "p__[^;]+"), "p__"),
-    Class   = str_remove(str_extract(Lineage, "c__[^;]+"), "c__"),
-    Order   = str_remove(str_extract(Lineage, "o__[^;]+"), "o__"),
-    Family  = str_remove(str_extract(Lineage, "f__[^;]+"), "f__"),
-    Genus   = str_remove(str_extract(Lineage, "g__[^;]+"), "g__"),
-    Species = str_remove(str_extract(Lineage, "s__[^;]+"), "s__"),
-    Group = factor(if_else(str_detect(Lineage, "o__Gastranaerophilales"), "Gastranaerophilales", "Other Bacteria"),
-                   levels = c("Gastranaerophilales", "Other Bacteria"))
-  ) %>%
-  left_join(coverage, by = "Genome")
-
-n_missing <- sum(is.na(coverage_data$eggNOG_coverage))
+n_missing <- sum(is.na(supp_table_14$eggNOG_Coverage_Percent))
 if(n_missing > 0) stop(sprintf("Annotation coverage missing for %d genomes. Re-run 00_fetch_mgnify_annotation_coverage.R.", n_missing))
+
+write_csv(supp_table_14, file_supp_table_14)
 
 # ==============================================================================
 # 2. Summary Statistics & Wilcoxon Rank-Sum Test (console)
 # ==============================================================================
 cat("Comparing eggNOG annotation coverage...\n")
 
+coverage_data <- supp_table_14 %>%
+  mutate(Group = factor(if_else(Order %in% "Gastranaerophilales", "Gastranaerophilales", "Other Bacteria"),
+                        levels = c("Gastranaerophilales", "Other Bacteria")))
+
 summary_stats <- coverage_data %>%
   group_by(Group) %>%
-  summarise(N = n(), Median = median(eggNOG_coverage),
-            Q1 = quantile(eggNOG_coverage, 0.25), Q3 = quantile(eggNOG_coverage, 0.75),
+  summarise(N = n(), Median = median(eggNOG_Coverage_Percent),
+            Q1 = quantile(eggNOG_Coverage_Percent, 0.25), Q3 = quantile(eggNOG_Coverage_Percent, 0.75),
             .groups = "drop") %>%
-  mutate(P_value = wilcox.test(eggNOG_coverage ~ Group, data = coverage_data)$p.value)
+  mutate(P_value = wilcox.test(eggNOG_Coverage_Percent ~ Group, data = coverage_data)$p.value)
 print(summary_stats, width = Inf)
 
-# ==============================================================================
-# 3. Export
-# ==============================================================================
-write_csv(
-  coverage_data %>%
-    select(Species_Representative = Genome, Group, N_proteins,
-           eggNOG_Coverage_Percent = eggNOG_coverage) %>%
-    arrange(Group, Species_Representative),
-  "results/tables/Supplementary_Table_Annotation_Coverage.csv"
-)
-
-cat("Analysis complete! Outputs saved to results/ directory.\n")
+cat("Analysis complete! Supplementary Table 14 updated.\n")

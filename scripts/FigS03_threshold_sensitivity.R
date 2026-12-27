@@ -7,7 +7,6 @@
 # Input: data/metalog_motus3_processed.tsv.gz, data/mOTUs_3.0.0_GTDB_tax.tsv.gz,
 #        data/metadata_with_groups_processed.tsv.gz
 # Output: results/figures/Supplementary_Figure03_Threshold_Sensitivity
-#         results/tables/Supplementary_Table_Threshold_Sensitivity.tsv
 # ==============================================================================
 
 library(tidyverse)
@@ -19,7 +18,6 @@ source("scripts/00_plot_styles.R")
 
 # Create output directories if they do not exist
 dir.create("results/figures", showWarnings = FALSE, recursive = TRUE)
-dir.create("results/tables", showWarnings = FALSE, recursive = TRUE)
 
 # ==============================================================================
 # 0. Configuration & Parameters
@@ -92,26 +90,6 @@ prev_stats <- bind_rows(
   mutate(Threshold_Label = factor(THRESHOLD_LABELS[match(Threshold, THRESHOLDS)],
                                   levels = THRESHOLD_LABELS))
 
-# Rank agreement with the main threshold (Spearman) and top-ranked group per threshold
-# (console only)
-rank_summary <- prev_stats %>%
-  group_by(Grouping) %>%
-  group_modify(function(d, key) {
-    main <- d %>% filter(Threshold == MAIN_THRESHOLD)
-    d %>%
-      group_by(Threshold, Threshold_Label) %>%
-      summarise(
-        Spearman_vs_Main = cor(Prevalence, main$Prevalence[match(Group, main$Group)],
-                               method = "spearman"),
-        Top_Group = Group[which.max(Prevalence)],
-        Top_Prevalence = max(Prevalence),
-        .groups = "drop"
-      )
-  }) %>%
-  ungroup()
-
-print(rank_summary, n = Inf)
-
 # ==============================================================================
 # 3. Heatmaps (rows: groups; columns: thresholds)
 # ==============================================================================
@@ -182,15 +160,11 @@ p_combined <- (p_group / p_region / p_lifestyle) +
   supp_tag_theme
 
 # ==============================================================================
-# 4. Export Plots and Tables
+# 4. Export Plot
 # ==============================================================================
-cat("Exporting plot and table...\n")
+cat("Exporting plot...\n")
 
 outfile <- "results/figures/Supplementary_Figure03_Threshold_Sensitivity"
 save_supp_figure(p_combined, outfile, width = 90, height = 100)
-
-write_tsv(prev_stats %>% select(Grouping, Group, Threshold = Threshold_Label,
-                                TotalSamples, PositiveSamples, Prevalence),
-          "results/tables/Supplementary_Table_Threshold_Sensitivity.tsv")
 
 cat("Analysis complete! Outputs saved to results/ directory.\n")

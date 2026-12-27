@@ -16,10 +16,9 @@
 #        results/tables/Supplementary_Table15_KEGG_Enrichment.csv (from 14)
 #        results/tables/Supplementary_Table16_KO_Stats.csv (from 14)
 # Output: results/figures/Supplementary_Figure10_Vampirovibrionia
-#         results/tables/Supplementary_Table18_Vampirovibrionia_Genomes.csv
 #         results/tables/Supplementary_Table_Vampirovibrionia_KO_Stats.csv
 #         results/tables/Supplementary_Table_Vampirovibrionia_KEGG_Enrichment.csv
-#         results/tables/Supplementary_Table_Vampirovibrionia_Pathway_Coverage.csv
+#         results/tables/Supplementary_Table18_Vampirovibrionia_Genomes.csv
 # Run after: 14_Fig4bc_functional_enrichment.R
 # ==============================================================================
 
@@ -102,7 +101,6 @@ compare_groups <- function(mat, in_idx, out_idx) {
     Prev_in = a / n1,
     Prev_out = c / n2,
     Diff = a / n1 - c / n2,
-    P_value = p,
     FDR = p.adjust(p, method = "BH")
   )
 }
@@ -117,14 +115,13 @@ run_comparison <- function(meta_sub, mat_sub) {
       Prevalence_Gastranaerophilales = Prev_in,
       Prevalence_Other_Vampirovibrionia = Prev_out,
       Pooled_Difference = Diff,
-      Pooled_P = P_value,
       Pooled_FDR = FDR,
       Pooled_Enriched = FDR < SIG_FDR & Diff > SIG_DIFF
     )
 
   per_order <- map_dfr(comparator_orders, function(ord) {
     compare_groups(mat_sub, is_target, meta_sub$Order == ord) %>%
-      transmute(KO_ID, Order = ord, Prevalence = Prev_out, Difference = Diff, FDR,
+      transmute(KO_ID, Difference = Diff,
                 Enriched = FDR < SIG_FDR & Diff > SIG_DIFF)
   })
 
@@ -132,15 +129,9 @@ run_comparison <- function(meta_sub, mat_sub) {
     group_by(KO_ID) %>%
     summarise(
       N_Orders_Enriched_Against = sum(Enriched),
-      Orders_Not_Exceeded = paste(Order[!Enriched], collapse = "; "),
       Min_Difference_vs_Orders = min(Difference),
-      Max_FDR_vs_Orders = max(FDR),
       .groups = "drop"
     )
-
-  per_order_wide <- per_order %>%
-    select(KO_ID, Order, Prevalence, FDR) %>%
-    pivot_wider(names_from = Order, values_from = c(Prevalence, FDR), names_sep = "_")
 
   # Orders with < MIN_ORDER_GENOMES genomes: number of genomes carrying the KO
   small_idx <- meta_sub$Order %in% small_orders
@@ -149,7 +140,6 @@ run_comparison <- function(meta_sub, mat_sub) {
 
   pooled %>%
     left_join(per_order_summary, by = "KO_ID") %>%
-    left_join(per_order_wide, by = "KO_ID") %>%
     left_join(small_present, by = "KO_ID") %>%
     mutate(
       Order_Resolved_Specific = Pooled_Enriched &
@@ -173,8 +163,6 @@ stats_all <- run_comparison(meta, ko_mat)
 
 write_csv(stats_all, "results/tables/Supplementary_Table_Vampirovibrionia_KO_Stats.csv")
 
-# Order-level KO prevalence (all orders, incl. those below MIN_ORDER_GENOMES);
-# used for the heatmaps only
 order_prevalence <- map_dfr(sort(unique(meta$Order)), function(ord) {
   idx <- meta$Order == ord
   tibble(Order = ord, N_genomes = sum(idx), KO_ID = colnames(ko_mat),
@@ -208,11 +196,7 @@ run_enrichment <- function(target_kos, background_kos) {
                  minGSSize = 5, maxGSSize = 500)
   if (is.null(ek) || nrow(as.data.frame(ek)) == 0) return(tibble())
   as.data.frame(ek) %>%
-    separate(GeneRatio, c("k", "n"), sep = "/", remove = FALSE) %>%
-    separate(BgRatio, c("M", "N"), sep = "/", remove = FALSE) %>%
-    mutate(across(c(k, n, M, N), as.numeric),
-           FoldEnrichment = (k / n) / (M / N)) %>%
-    select(-k, -n, -M, -N) %>%
+    select(ID, Description, GeneRatio, BgRatio, pvalue, p.adjust, geneID) %>%
     arrange(pvalue)
 }
 
@@ -241,12 +225,12 @@ summary_df <- tibble(
 )
 print(summary_df, width = Inf)
 
-# Supplementary Table 18. The isolation source of the Gastranaerophilales genomes
-# is added by FigS11_isolation_source.R.
+# Supplementary Table 18 (isolation source: Gastranaerophilales genomes only)
 meta %>%
   select(Genome_accession, Completeness, Contamination, Length, GC_content,
          Order, Family, Genus, Species, NCBI_organism_name, NCBI_isolation_source,
-         NCBI_country, NCBI_biosample, NCBI_bioproject) %>%
+         NCBI_country, NCBI_biosample, NCBI_bioproject,
+         Source, Animal_Group, Source_Basis, Source_Detail) %>%
   arrange(Order, Family, Genus, Species) %>%
   write_csv("results/tables/Supplementary_Table18_Vampirovibrionia_Genomes.csv")
 
@@ -290,8 +274,6 @@ p_pcoa <- ggplot(pcoa_df, aes(PCoA1, PCoA2, color = Order)) +
 # the smallest prevalence difference against any order)
 manual_labels <- read_csv(file_manual_labels, show_col_types = FALSE)
 
-# Labels longer than `width` characters are folded into two lines at the space that
-# gives the most even lines (never inside the gene name), to keep the panels wide
 wrap_label <- function(label, width = 32) {
   map_chr(label, function(x) {
     if (nchar(str_remove_all(x, "\\*")) <= width) return(x)
@@ -366,8 +348,7 @@ fig4b_paths <- read_csv(file_fig4b_enrich, show_col_types = FALSE) %>%
   arrange(FoldEnrichment) %>%
   slice_tail(n = 10) %>%
   arrange(desc(FoldEnrichment)) %>%
-  select(Pathway_ID = ID, Pathway = Description, Fig4b_FoldEnrichment = FoldEnrichment,
-         Fig4b_FDR = p.adjust, geneID)
+  select(Pathway_ID = ID, Pathway = Description, geneID)
 
 pathway_coverage <- fig4b_paths %>%
   mutate(KOs = str_split(geneID, "/")) %>%
@@ -375,25 +356,14 @@ pathway_coverage <- fig4b_paths %>%
   pmap_dfr(function(Pathway_ID, KOs) {
     present <- intersect(KOs, colnames(ko_mat))
     cov <- rowSums(ko_mat[, present, drop = FALSE]) / length(KOs)
-    tibble(Pathway_ID, N_Fig4b_KOs = length(KOs),
-           N_Fig4b_KOs_in_Vampirovibrionia = length(present),
-           Order = meta$Order, Coverage = cov)
+    tibble(Pathway_ID, Order = meta$Order, Coverage = cov)
   }) %>%
-  group_by(Pathway_ID, N_Fig4b_KOs, N_Fig4b_KOs_in_Vampirovibrionia, Order) %>%
-  summarise(N_genomes = n(), Mean_Coverage = mean(Coverage),
-            Median_Coverage = median(Coverage), .groups = "drop")
+  group_by(Pathway_ID, Order) %>%
+  summarise(Mean_Coverage = mean(Coverage), .groups = "drop")
 
 vampiro_path_fdr <- enrich_res %>%
-  select(KO_Set, ID, p.adjust) %>%
-  pivot_wider(names_from = KO_Set, values_from = p.adjust) %>%
-  rename(Pathway_ID = ID, Vampirovibrionia_Pooled_FDR = `Pooled comparison`,
-         Vampirovibrionia_Order_Resolved_FDR = `Order-resolved`)
-
-fig4b_paths %>%
-  select(-geneID) %>%
-  left_join(pathway_coverage, by = "Pathway_ID") %>%
-  left_join(vampiro_path_fdr, by = "Pathway_ID") %>%
-  write_csv("results/tables/Supplementary_Table_Vampirovibrionia_Pathway_Coverage.csv")
+  filter(KO_Set == "Pooled comparison") %>%
+  select(Pathway_ID = ID, Vampirovibrionia_Pooled_FDR = p.adjust)
 
 # Bold: FDR < 0.05 also against the other Vampirovibrionia
 fig4b_path_labels <- fig4b_paths %>%
@@ -410,8 +380,6 @@ p_heat_fig4b <- plot_prevalence_heatmap(
 p_heat_fig4c <- plot_prevalence_heatmap(fig4c_kos)
 p_heat_specific <- plot_prevalence_heatmap(top_specific_kos)
 
-# One prevalence legend for b-d, below the KO names of d; the left margin
-# of the KO names separates them from the panel letter
 prev_legend_below_d <- theme(
   axis.text.y = element_markdown(margin = margin(r = 1.2, l = 8)),
   legend.position = "inside", legend.position.inside = c(-0.24, -0.12),

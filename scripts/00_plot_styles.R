@@ -113,8 +113,6 @@ lifestyle_display <- c(
 )
 
 # Save a supplementary figure as PDF (vector) and PNG (300 dpi).
-# PDF device: quartz on macOS (even letter spacing at small text sizes),
-# cairo_pdf elsewhere. Both handle Unicode and markdown labels.
 supp_pdf_device <- if (capabilities("aqua")) {
   function(filename, ...) grDevices::quartz(type = "pdf", file = filename, ...)
 } else {

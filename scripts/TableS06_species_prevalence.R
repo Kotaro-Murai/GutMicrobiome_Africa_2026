@@ -1,16 +1,14 @@
 # ==============================================================================
 # Script: TableS06_species_prevalence.R
 # Author: Kotaro Murai
-# Description: Prevalence and abundance of each Gastranaerophilales species in the
+# Description: Prevalence of each Gastranaerophilales species in the
 #              metagenomes, overall and by population group, region and country
 #              (Supplementary Table 6). mOTUs with a GTDB species are aggregated by species;
 #              the others are kept as single mOTUs. The first row is the order total
 #              (as in Figure 3a). Detection: relative abundance > 0.01%.
 # Input: data/metalog_motus3_processed.tsv.gz, data/mOTUs_3.0.0_GTDB_tax.tsv.gz,
 #        data/metadata_with_groups_processed.tsv.gz
-# Output: results/tables/Supplementary_Table06_Species_Prevalence.csv (prevalence, wide)
-#         results/tables/Supplementary_Table_Gastranaerophilales_Species_Prevalence_Long.csv
-#         (all statistics, long)
+# Output: results/tables/Supplementary_Table06_Species_Prevalence.csv
 # ==============================================================================
 
 
@@ -90,7 +88,6 @@ unit_annotation <- target_mapping %>%
     GTDB_Family = paste(sort(unique(GTDB_Family)), collapse = "; "),
     GTDB_Genus  = paste(sort(unique(GTDB_Genus)), collapse = "; "),
     mOTU_IDs    = paste(sort(unique(id)), collapse = "; "),
-    mOTU_Names  = paste(sort(unique(str_remove(original_col, " \\[[^\\[]*\\]$"))), collapse = "; "),
     Number_of_mOTUs = n_distinct(id),
     .groups = "drop"
   ) %>%
@@ -184,12 +181,7 @@ unit_stats_long <- as.data.table(unit_abundance_long)[
 ][
   , .(
     Total_Samples    = .N,
-    Positive_Samples = sum(Relative_Abundance > ABUNDANCE_THRESHOLD),
-    Mean_Relative_Abundance = mean(Relative_Abundance),
-    Median_Relative_Abundance_in_Positives =
-      if (any(Relative_Abundance > ABUNDANCE_THRESHOLD))
-        median(Relative_Abundance[Relative_Abundance > ABUNDANCE_THRESHOLD])
-      else NA_real_
+    Positive_Samples = sum(Relative_Abundance > ABUNDANCE_THRESHOLD)
   ),
   by = .(Taxon, Stratum_Type, Stratum, Region)
 ] %>%
@@ -242,31 +234,7 @@ unit_stats_long <- unit_stats_long %>%
 
 
 # ==============================================================================
-# 7. Export long-format table (all statistics)
-# ==============================================================================
-
-cat("Exporting tables...\n")
-
-species_stats_long_export <- unit_stats_long %>%
-  left_join(unit_annotation, by = c("Taxon")) %>%
-  transmute(
-    Taxon = as.character(Taxon),
-    Unit_Type, GTDB_Family, GTDB_Genus, mOTU_IDs, mOTU_Names, Number_of_mOTUs,
-    Stratum_Type, Stratum, Region,
-    Total_Samples, Positive_Samples,
-    Prevalence_Percentage = round(Prevalence_Percentage, 2),
-    Mean_Relative_Abundance = signif(Mean_Relative_Abundance, 4),
-    Median_Relative_Abundance_in_Positives = signif(Median_Relative_Abundance_in_Positives, 4)
-  )
-
-write_csv(
-  species_stats_long_export,
-  "results/tables/Supplementary_Table_Gastranaerophilales_Species_Prevalence_Long.csv"
-)
-
-
-# ==============================================================================
-# 8. Export wide table (Supplementary Table 6)
+# 7. Export Supplementary Table 6
 #    Cell format: "Prevalence% (positive/total)"
 # ==============================================================================
 
@@ -289,32 +257,3 @@ write_csv(
   species_prevalence_wide,
   "results/tables/Supplementary_Table06_Species_Prevalence.csv"
 )
-
-
-# ==============================================================================
-# 9. Summary to console
-# ==============================================================================
-
-cat("\n============================================================\n")
-cat("Order-level prevalence (as in Figure 3a / Supplementary Table 5):\n")
-print(
-  order_stats %>%
-    filter(Stratum_Type %in% c("Overall", "Analysis_Group", "Region")) %>%
-    transmute(Stratum_Type, Stratum, Total_Samples, Positive_Samples,
-              Prevalence = round(Prevalence_Percentage, 2)),
-  n = Inf
-)
-
-cat("\nTop 10 units by prevalence in Analysis_Group Sub-Saharan Africa:\n")
-print(
-  unit_stats_long %>%
-    filter(Stratum_Type == "Analysis_Group", Stratum == "Sub-Saharan Africa", Taxon != ORDER_LABEL) %>%
-    arrange(desc(Prevalence_Percentage)) %>%
-    transmute(Taxon, SSA_Prevalence = round(Prevalence_Percentage, 1)) %>%
-    head(10)
-)
-
-cat("\nOutputs:\n")
-cat("  results/tables/Supplementary_Table_Gastranaerophilales_Species_Prevalence_Long.csv\n")
-cat("  results/tables/Supplementary_Table06_Species_Prevalence.csv\n")
-cat("============================================================\n")

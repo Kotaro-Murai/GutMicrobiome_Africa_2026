@@ -6,13 +6,11 @@
 #              Rows are mOTUs; several mOTUs can share one GTDB species.
 # Input: results/tables/lmm_results_species_wide.csv, data/mOTUs_3.0.0_GTDB_tax.tsv.gz
 # Output: results/figures/Figure2c_Lollipop_Species
-#         results/tables/Supplementary_Table_SSA_Specific_Species.csv
 #         results/tables/Supplementary_Table03_Species_LMM.csv (adds SSA_Category)
 # Run after: 05_Fig2a_species_lmm.R
 # ==============================================================================
 
 library(tidyverse)
-library(data.table)
 
 # Load custom plot styles
 source("scripts/00_plot_styles.R")
@@ -85,10 +83,6 @@ cat("Selected mOTUs:\n"); print(table(plot_data$Type))
 cat("Enriched mOTUs with a GTDB placeholder genus:",
     sum(plot_data$genus_placeholder[plot_data$Type == "Enriched"]), "/",
     sum(plot_data$Type == "Enriched"), "\n")
-
-plot_data %>%
-  arrange(desc(estimate)) %>%
-  write_csv("results/tables/Supplementary_Table_SSA_Specific_Species.csv")
 
 # Add the enriched / depleted flag to Supplementary Table 3 (written by 05)
 file_supp_table_3 <- "results/tables/Supplementary_Table03_Species_LMM.csv"

@@ -7,9 +7,7 @@
 #              b. Leave-one-study-out.
 #              c. Leave-one-country-out.
 #              b and c show units contributing >= 5% of the samples of any population group.
-# Input: results/tables/Supplementary_Table_Robustness_Species_LMM.csv
-#        results/tables/Supplementary_Table_Robustness_Leave_One_Out.csv
-#        results/tables/Supplementary_Table_Robustness_Summary.csv
+# Input: results/tables/lmm_robustness_species.csv, lmm_robustness_leave_one_out.csv
 # Output: results/figures/Supplementary_Figure02_Robustness
 # Run after: FigS02_1_robustness_models.R
 # ==============================================================================
@@ -38,15 +36,15 @@ contrast_labels <- c(
 # 1. Load results
 # ==============================================================================
 
-motu_stats <- read_csv("results/tables/Supplementary_Table_Robustness_Species_LMM.csv", show_col_types = FALSE)
-loo_res    <- read_csv("results/tables/Supplementary_Table_Robustness_Leave_One_Out.csv", show_col_types = FALSE) %>%
+motu_stats <- read_csv("results/tables/lmm_robustness_species.csv", show_col_types = FALSE)
+loo_res    <- read_csv("results/tables/lmm_robustness_leave_one_out.csv", show_col_types = FALSE) %>%
   rename(Left_Out = Excluded)
 loso_res   <- loo_res %>% filter(Excluded_Unit == "Study") %>% select(-Excluded_Unit)
 loco_res   <- loo_res %>% filter(Excluded_Unit == "Country") %>% select(-Excluded_Unit)
 
-main_ref <- read_csv("results/tables/Supplementary_Table_Robustness_Summary.csv", show_col_types = FALSE) %>%
-  filter(Analysis == "Main model") %>%
-  transmute(contrast, estimate = Estimate_Min, contrast_label = contrast_labels[contrast])
+main_ref <- loo_res %>%
+  filter(Excluded_Unit == "None") %>%
+  transmute(contrast, estimate, contrast_label = contrast_labels[contrast])
 
 
 # ==============================================================================
@@ -54,7 +52,6 @@ main_ref <- read_csv("results/tables/Supplementary_Table_Robustness_Summary.csv"
 # ==============================================================================
 
 species_plot_data <- motu_stats %>%
-  filter(Passes_05_Screening) %>%
   mutate(motu_label = sprintf("%s (%s)", GTDB_Species, str_remove(mOTU_ID, "^(ext|meta|ref)_mOTU_v3_"))) %>%
   pivot_longer(
     c(starts_with("estimate_"), starts_with("lower.CL_"), starts_with("upper.CL_"), starts_with("FDR_")),
@@ -69,8 +66,6 @@ species_plot_data <- species_plot_data %>%
          Significant = factor(if_else(FDR < 0.05, "FDR < 0.05", "FDR \u2265 0.05"),
                               levels = c("FDR < 0.05", "FDR \u2265 0.05")))
 
-# No order-level reference line: species- and order-level estimates are on
-# different scales (the order-level response is the sum of all mOTUs).
 p_species <- ggplot(species_plot_data, aes(x = estimate, y = motu_label)) +
   geom_vline(xintercept = 0, color = "gray50", linewidth = 0.25) +
   geom_errorbarh(aes(xmin = lower.CL, xmax = upper.CL), height = 0.3, linewidth = 0.3) +

@@ -133,8 +133,10 @@ stats_table <- df_plot %>%
   mutate(P_adj = p.adjust(P_value, method = "bonferroni")) %>%   # within study
   ungroup()
 
-print(stats_table %>% select(study_short, Location1, Location2, N1, N2, P_value, P_adj),
-      n = Inf, width = Inf)
+write_csv(stats_table %>%
+            transmute(Study = study_short, Location1, Lifestyle1, Location2, Lifestyle2,
+                      N1, N2, Median_log10_1, Median_log10_2, P_value, P_adj_Bonferroni = P_adj),
+          "results/tables/Supplementary_Table_Lifestyle_WithinStudy.csv")
 
 signif_label <- function(p) {
   case_when(
@@ -225,10 +227,5 @@ p_combined <- (wrap_elements(full = p_a) + labs(tag = "a") + supp_tag_theme) /
 
 outfile_plot <- "results/figures/Supplementary_Figure04_Lifestyle"
 save_supp_figure(p_combined, outfile_plot, width = 180, height = 150)
-
-write_csv(stats_table %>%
-            transmute(Study = study_short, Location1, Lifestyle1, Location2, Lifestyle2,
-                      N1, N2, Median_log10_1, Median_log10_2, P_value, P_adj_Bonferroni = P_adj),
-          "results/tables/Supplementary_Table_Lifestyle_WithinStudy.csv")
 
 cat("Successfully saved within-study lifestyle figure and table\n")

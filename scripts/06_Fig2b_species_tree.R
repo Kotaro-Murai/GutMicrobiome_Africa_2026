@@ -133,7 +133,6 @@ p_base <- ggtree(pruned_tree, layout = "fan", linewidth = 0.05, open.angle = 15)
   rotate_tree(90)
 
 # --- Color Definitions ---
-phylum_counts <- table(d_tree$phylum_group)
 sorted_phyla <- sort(unique(d_tree$phylum_group))
 d_tree$phylum_group <- factor(d_tree$phylum_group, levels = sorted_phyla)
 

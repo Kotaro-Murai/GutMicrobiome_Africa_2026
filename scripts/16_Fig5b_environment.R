@@ -8,8 +8,7 @@
 #        data/metalog_ocean_metadata.20251210.tsv.gz
 #        data/metalog_ocean_motus3.20251210.tsv.gz
 #        data/mOTUs_3.0.0_GTDB_tax.tsv.gz
-# Output: results/figures/Figure5b_combined, and its single panels:
-#         Figure5b_Bar_*, Figure5b_Map_*
+# Output: results/figures/Figure5b_combined
 #         results/tables/Supplementary_Table22_Environmental_Samples.csv
 # ==============================================================================
 
@@ -141,9 +140,9 @@ df_analysis <- bind_rows(df_env, df_ocean) %>%
 cat(sprintf("Total global samples processed: %d\n", nrow(df_analysis)))
 
 # ==============================================================================
-# 3. Sampling Maps (6 Biomes)
+# 3. Map Data (6 Biomes)
 # ==============================================================================
-cat("\nGenerating Global Maps...\n")
+cat("\nPreparing map data...\n")
 
 # Fetch global map and remove Antarctica
 world_map <- ne_countries(scale = "medium", returnclass = "sf") %>%
@@ -157,36 +156,6 @@ df_map <- df_analysis %>%
   arrange(Detected_Target)
 
 target_biomes <- c("Ocean", "Soil", "Freshwater", "Wastewater", "Air & Dust", "Sediment")
-
-generate_and_save_map <- function(biome_name) {
-  df_sub <- df_map %>% filter(Biome_Group == biome_name)
-
-  safe_name <- str_replace_all(biome_name, "[^A-Za-z0-9]", "_") %>% str_replace_all("__+", "_") %>% str_remove_all("^_|_$")
-
-  p_map <- ggplot() +
-    geom_sf(data = world_map, fill = "gray90", color = "white", linewidth = 0.05) +
-    geom_point(data = filter(df_sub, !Detected_Target),
-               aes(x = longitude, y = latitude),
-               color = "lightblue", alpha = 0.9, size = 0.5, stroke = 0) +
-    geom_point(data = filter(df_sub, Detected_Target),
-               aes(x = longitude, y = latitude),
-               color = "#D55E00", alpha = 0.9, size = 0.5, stroke = 0) +
-    coord_sf(expand = FALSE, xlim = c(-180, 180), ylim = c(-80, 90)) +
-    labs(title = biome_name) +
-    theme_void() +
-    theme(
-      plot.title = element_text(size = 6, face = "bold", hjust = 0.5, margin = margin(b = 1, unit = "mm")),
-      plot.margin = margin(1, 1, 1, 1, unit = "mm")
-    )
-
-  outfile <- paste0(outdir, "Figure5b_Map_", safe_name)
-  ggsave(paste0(outfile, ".pdf"), p_map, width = 45, height = 30, units = "mm", useDingbats = FALSE)
-  ggsave(paste0(outfile, ".png"), p_map, width = 45, height = 30, units = "mm", dpi = 300, bg = "white")
-
-  cat(sprintf(" -> Saved %s Map (45x30mm).\n", biome_name))
-}
-walk(target_biomes, generate_and_save_map)
-
 
 # ==============================================================================
 # 4. Prevalence Bar Chart
@@ -244,19 +213,7 @@ p_bar <- ggplot(bar_stats, aes(x = Prevalence * 100, y = Biome_Label, fill = Bio
   )
 
 # ==============================================================================
-# 5. Export Bar Plot
-# ==============================================================================
-cat("\nExporting Bar Chart...\n")
-
-bar_outfile <- paste0(outdir, "Figure5b_Bar_Environmental_Gastraranerophilales")
-
-ggsave(paste0(bar_outfile, ".pdf"), p_bar, width = 90, height = 30, units = "mm", useDingbats = FALSE)
-ggsave(paste0(bar_outfile, ".png"), p_bar, width = 90, height = 30, units = "mm", dpi = 300, bg = "white")
-cat(" -> Saved Bar Chart (90x30mm).\n")
-
-
-# ==============================================================================
-# 6. Combined Figure 5b: Bar Chart, Six Maps and Legend
+# 5. Combined Figure 5b: Bar Chart, Six Maps and Legend
 # ==============================================================================
 cat("\nExporting combined Figure 5b...\n")
 
@@ -269,7 +226,7 @@ make_map_panel <- function(biome_name) {
                            levels = names(map_status_cols)))
   ggplot() +
     geom_sf(data = world_map, fill = "gray90", color = "white", linewidth = 0.05) +
-    # not detected first, detected on top (same drawing order as the single maps)
+    # not detected first, detected on top
     geom_point(data = filter(df_sub, !Detected_Target),
                aes(x = longitude, y = latitude, color = Status),
                alpha = 0.9, size = 0.5, stroke = 0) +
@@ -306,14 +263,10 @@ ggsave(paste0(outdir, "Figure5b_combined.pdf"), p_5b, width = 95, height = 120,
 ggsave(paste0(outdir, "Figure5b_combined.png"), p_5b, width = 95, height = 120,
        units = "mm", dpi = 300, bg = "white")
 
-ggsave(paste0(outdir, "Figure5b_Map_Legend.pdf"), map_legend, width = 40, height = 6,
-       units = "mm", device = cairo_pdf)
-ggsave(paste0(outdir, "Figure5b_Map_Legend.png"), map_legend, width = 40, height = 6,
-       units = "mm", dpi = 300, bg = "white")
-cat(" -> Saved combined Figure 5b (95x120mm) and the map legend.\n")
+cat(" -> Saved combined Figure 5b (95x120mm).\n")
 
 # ==============================================================================
-# 7. Supplementary Table 22 (Environmental Samples)
+# 6. Supplementary Table 22 (Environmental Samples)
 # ==============================================================================
 cat("\nExporting Supplementary Table 22...\n")
 dir.create("results/tables/", showWarnings = FALSE, recursive = TRUE)

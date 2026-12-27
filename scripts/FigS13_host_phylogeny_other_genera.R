@@ -8,7 +8,6 @@
 #        data/metalog_motus3_processed.tsv.gz, data/mOTUs_3.0.0_GTDB_tax.tsv.gz,
 #        data/metadata_with_groups_processed.tsv.gz
 # Output: results/figures/Supplementary_Figure13a-c_Primates_<genus>
-#         results/tables/Supplementary_Table_<genus>.csv
 # ==============================================================================
 
 # --- 0. Setup and Libraries ---
@@ -24,7 +23,6 @@ source("scripts/00_plot_styles.R")
 
 # Create output directories
 dir.create("results/figures", showWarnings = FALSE, recursive = TRUE)
-dir.create("results/tables", showWarnings = FALSE, recursive = TRUE)
 
 # Global Parameters
 MIN_SAMPLE_SIZE <- 10
@@ -236,20 +234,6 @@ generate_phylogeny_plot <- function(target_genus, fig_name) {
   outfile <- paste0("results/figures/", fig_name)
   save_supp_figure(final_plot, outfile, width = 90, height = 120)
 
-  # Export Summary Table for this Genus
-  sample_abundance <- animal_abundance_df %>%
-    mutate(Detected = target_rel_abun > ABUNDANCE_THRESHOLD) %>%
-    rename(!!paste0(target_genus, "_Abundance") := target_rel_abun)
-
-  supp_table <- df_meta_clean %>%
-    filter(species_name %in% valid_species) %>%
-    left_join(sample_abundance, by = "sample_alias") %>%
-    select(Sample_ID = sample_alias, Study = study, Species_Name = species_name, Age = age, Diet = diet,
-           ends_with("_Abundance"), Detected) %>%
-    mutate(across(ends_with("_Abundance"), ~ signif(., 4))) %>%
-    arrange(Species_Name, Study, desc(Detected), Sample_ID)
-
-  write_csv(supp_table, paste0("results/tables/Supplementary_Table_", target_genus, ".csv"))
   cat(sprintf("Successfully saved %s!\n", fig_name))
 }
 

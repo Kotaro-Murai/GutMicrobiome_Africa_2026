@@ -15,7 +15,6 @@
 #        data/vampirovibrionia_representatives.tsv (species names)
 # Output: results/figures/Supplementary_Figure12_Expanded_Gastranaerophilales
 #         results/tables/Supplementary_Table19_Expanded_Genomes.csv
-#         results/tables/Supplementary_Table_Expanded_Species_Clusters.csv
 # ==============================================================================
 
 suppressPackageStartupMessages({
@@ -71,7 +70,6 @@ species_display_names <- function(catalogue_file = file_catalogue,
                                   rep_file = "data/vampirovibrionia_representatives.tsv") {
   cat_sp <- readr::read_tsv(catalogue_file, show_col_types = FALSE) %>%
     dplyr::transmute(Cluster, Cluster_source,
-                     Family_r202 = stringr::str_match(Taxonomy, "f__([^;]*)")[, 2],
                      Genus_r202 = stringr::str_match(Taxonomy, "g__([^;]*)")[, 2],
                      Species_r202 = stringr::str_match(Taxonomy, "s__([^;]*)")[, 2],
                      Epithet = stringr::str_extract(Species_r202, "sp[0-9]{9}(_[A-Z]+)?"))
@@ -92,19 +90,12 @@ species_display_names <- function(catalogue_file = file_catalogue,
         !is.na(Species_ms) ~ Species_ms,
         !is.na(Epithet) ~ paste(Genus_show, Epithet),
         !is.na(Genus_show) ~ paste0(Genus_show, " sp. [", Cluster, "]"),
-        TRUE ~ paste0("Unclassified [", Cluster, "]")),
-      Name_basis = dplyr::case_when(
-        !is.na(Species_ms) ~ "GTDB species (manuscript)",
-        !is.na(Epithet) & !is.na(Genus_mapped) & Genus_mapped != Genus_r202 ~ "r202 epithet, manuscript genus",
-        !is.na(Epithet) ~ "r202 species",
-        !is.na(Genus_mapped) & Genus_mapped != Genus_r202 ~ "genus only, manuscript genus",
-        !is.na(Genus_show) ~ "genus only (r202)",
-        TRUE ~ "no genus in GTDB r202")) %>%
+        TRUE ~ paste0("Unclassified [", Cluster, "]"))) %>%
     # two UHGG clusters share one GTDB species (CAG-484 sp000431315): add the cluster ID
     dplyr::group_by(Display_name) %>%
     dplyr::mutate(Display_name = if (dplyr::n() > 1) paste0(Display_name, " [", Cluster, "]") else Display_name) %>%
     dplyr::ungroup() %>%
-    dplyr::select(Cluster, Cluster_source, Display_name, Name_basis, Species_r202, Genus_r202)
+    dplyr::select(Cluster, Cluster_source, Display_name)
 }
 
 # ==============================================================================
@@ -116,7 +107,6 @@ meta <- read_tsv(file_genomes, show_col_types = FALSE) %>%
   add_origin_study() %>%
   mutate(Assigned = Cluster_source == "UHGG")  # Cluster_source "Additional" = no UHGG species (ANI >= 95%, AF >= 30%)
 stopifnot(nrow(meta) == 3245, sum(meta$Assigned) == 3030, !anyNA(meta$Origin), !anyNA(meta$Study))
-assigned <- filter(meta, Assigned)
 
 sp_names <- species_display_names() %>% filter(Cluster_source == "UHGG")
 stopifnot(nrow(sp_names) == 62)
@@ -138,8 +128,6 @@ short_name <- function(cid) str_remove(sp_names$Display_name[match(cid, sp_names
 # 2. Within-Species ANI Heatmaps of the Top 10 Species
 # ==============================================================================
 
-# heatmap body drawn as an up-sampled raster (each genome = several pixels, no
-# interpolation) so it stays sharp in PDF viewers; annotation strips are vector tiles
 heat_pal <- scales::gradient_n_pal(HEAT_COLOURS)
 
 ani_matrix <- function(cid) {
@@ -203,7 +191,6 @@ b_list <- map(TOP10$Cluster, heatmap_plot)
 
 # shared legend (same scales as the heatmaps): one legend box with Origin, Source
 # and ANI side by side, top-aligned, in the bottom row
-# (invisible tiles; ggnewscale gives the three fill scales)
 dummy <- tibble(x = 1:3, ANI = c(95, 97.5, 100),
                 O = factor(c("Africa", "Non-Africa", "Non-Africa"), levels = names(ORIGIN_COLORS)),
                 S = factor(names(STUDY_COLORS), levels = names(STUDY_COLORS)))
@@ -235,7 +222,7 @@ fig <- wrap_plots(c(b_list, list(legend_cell)),
                   design = "ABCD\nEFGH\nIJKK")
 
 # ==============================================================================
-# 4. Supplementary Table 19 and Species Cluster Table
+# 4. Supplementary Table 19
 # ==============================================================================
 
 # SSA = sub-Saharan Africa. The UHGG species cluster is named by its representative genome (MGYG...).
@@ -256,35 +243,6 @@ stopifnot(nrow(supp_table_19) == 3245, !anyDuplicated(supp_table_19$Genome), !an
           sum(supp_table_19$UHGG_Species_Cluster == "Unassigned") == 215, sum(supp_table_19$In_ANI_Heatmap) == nrow(members),
           !anyNA(supp_table_19$Species[supp_table_19$UHGG_Species_Cluster != "Unassigned"]))
 write_csv(supp_table_19, "results/tables/Supplementary_Table19_Expanded_Genomes.csv")
-
-genome_counts <- assigned %>%
-  mutate(Column = paste0("N_Genomes_", recode(as.character(Study), "UHGG v2" = "UHGG", "Maghini_2025" = "AWIGen2",
-                                              "Carter_2023" = "Carter"),
-                         "_", recode(as.character(Origin), "Africa" = "SSA", "Non-Africa" = "NonAfrica"))) %>%
-  count(Cluster, Column) %>%
-  pivot_wider(names_from = Column, values_from = n, values_fill = 0)
-
-species_clusters <- read_tsv(file_catalogue, show_col_types = FALSE) %>%
-  filter(Cluster %in% sp_names$Cluster) %>%
-  { stopifnot(all(.$Cluster == .$Representative)); . } %>%
-  select(Cluster, GTDB_r202_Taxonomy = Taxonomy) %>%
-  left_join(sp_names %>% select(Cluster, Species = Display_name, Name_Basis = Name_basis), by = "Cluster") %>%
-  left_join(genome_counts, by = "Cluster") %>%
-  left_join(TOP10 %>% rename(N_Genomes_ANI_Heatmap = Genomes), by = "Cluster") %>%
-  mutate(across(starts_with("N_Genomes_"), ~ replace_na(.x, 0L)),
-         N_Genomes_SSA = rowSums(across(ends_with("_SSA"))),
-         N_Genomes_NonAfrica = rowSums(across(ends_with("_NonAfrica"))),
-         N_Genomes_Total = N_Genomes_SSA + N_Genomes_NonAfrica,
-         In_ANI_Heatmap = Cluster %in% TOP10$Cluster) %>%
-  select(UHGG_Species_Cluster = Cluster, Species, Name_Basis, GTDB_r202_Taxonomy,
-         any_of(c("N_Genomes_UHGG_SSA", "N_Genomes_UHGG_NonAfrica", "N_Genomes_AWIGen2_SSA",
-                  "N_Genomes_AWIGen2_NonAfrica", "N_Genomes_Carter_SSA", "N_Genomes_Carter_NonAfrica")),
-         N_Genomes_SSA, N_Genomes_NonAfrica, N_Genomes_Total, In_ANI_Heatmap, N_Genomes_ANI_Heatmap) %>%
-  arrange(desc(N_Genomes_Total))
-stopifnot(nrow(species_clusters) == 62, sum(species_clusters$N_Genomes_Total) == 3030,
-          all(species_clusters$N_Genomes_Total > 0),
-          setequal(species_clusters$UHGG_Species_Cluster, setdiff(supp_table_19$UHGG_Species_Cluster, "Unassigned")))
-write_csv(species_clusters, "results/tables/Supplementary_Table_Expanded_Species_Clusters.csv")
 
 # ==============================================================================
 # 5. Save Figure

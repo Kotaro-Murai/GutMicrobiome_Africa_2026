@@ -7,7 +7,6 @@
 # Input: data/16s_metadata_processed.tsv.gz, data/16s_taxonomic_table_processed.csv.gz,
 #        data/projects.csv.gz
 # Output: results/figures/Supplementary_Figure05_16S_Region_by_Primer
-#         results/tables/Supplementary_Table_16S_Region_by_Primer.tsv
 # ==============================================================================
 
 library(tidyverse)
@@ -19,7 +18,6 @@ source("scripts/00_plot_styles.R")
 
 # Create output directories if they do not exist
 dir.create("results/figures", showWarnings = FALSE, recursive = TRUE)
-dir.create("results/tables", showWarnings = FALSE, recursive = TRUE)
 
 # ==============================================================================
 # 0. Configuration & Parameters
@@ -81,11 +79,9 @@ df_analysis <- md_clean %>%
 # ==============================================================================
 cat("Generating Bar Chart by amplicon region...\n")
 
-# All strata are kept in the table; strata below MIN_SAMPLES_BAR are omitted from the plot only
 primer_stats <- df_analysis %>%
   group_by(Amplicon_Region, region_metalog) %>%
   summarise(
-    Studies = n_distinct(project),
     TotalSamples = n(),
     PositiveSamples = sum(Detected, na.rm = TRUE),
     Prevalence = (PositiveSamples / TotalSamples) * 100,
@@ -111,7 +107,7 @@ primer_summary <- df_analysis %>%
 primer_order  <- primer_summary$Amplicon_Region
 primer_labels <- setNames(primer_summary$Label, primer_summary$Amplicon_Region)
 
-# All amplicon x geographic regions are shown; empty strata remain blank
+# All amplicon x geographic regions are shown; strata below MIN_SAMPLES_BAR remain blank
 plot_data <- primer_stats %>%
   filter(TotalSamples >= MIN_SAMPLES_BAR) %>%
   mutate(
@@ -160,14 +156,11 @@ p_bar <- ggplot(plot_data, aes(x = region_metalog, y = Prevalence, fill = Preval
   supp_strip_theme
 
 # ==============================================================================
-# 3. Export Plots and Tables
+# 3. Export Plot
 # ==============================================================================
-cat("Exporting plot and table...\n")
+cat("Exporting plot...\n")
 
 outfile <- "results/figures/Supplementary_Figure05_16S_Region_by_Primer"
 save_supp_figure(p_bar, outfile, width = 180, height = 90)
-
-write_tsv(primer_stats %>% arrange(factor(Amplicon_Region, levels = primer_order), desc(Prevalence)),
-          "results/tables/Supplementary_Table_16S_Region_by_Primer.tsv")
 
 cat("Analysis complete! Outputs saved to results/ directory.\n")

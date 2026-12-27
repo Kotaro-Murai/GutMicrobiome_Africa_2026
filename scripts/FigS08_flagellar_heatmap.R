@@ -5,7 +5,6 @@
 #              UHGG Gastranaerophilales species representatives (Supplementary Figure 8).
 # Input: data/genomes-all_metadata.tsv.gz, data/genome_ko_matrix_species_rep_uhgg.csv.gz, data/kegg/
 # Output: results/figures/Supplementary_Figure08_Flagellar_Heatmap
-#         results/tables/flagellar_ko_gene_mapping.csv (KO names; reused if present)
 # ==============================================================================
 
 # --- 0. Setup & Configuration ---
@@ -24,15 +23,13 @@ source("scripts/00_plot_styles.R")
 CONFIG <- list(
   meta_file    = "data/genomes-all_metadata.tsv.gz",
   ko_matrix    = "data/genome_ko_matrix_species_rep_uhgg.csv.gz",
-  mapping_file = "results/tables/flagellar_ko_gene_mapping.csv",
-  out_pdf      = "results/figures/Supplementary_Figure08_Flagellar_Heatmap.pdf",
-  out_png      = "results/figures/Supplementary_Figure08_Flagellar_Heatmap.png",
+  outfile      = "results/figures/Supplementary_Figure08_Flagellar_Heatmap",
   target_order = "o__Gastranaerophilales",
   kegg_pathway = "path:map02040"
 )
 
-# Initialize directories
-walk(c("results/figures", "results/tables"), ~dir.create(.x, showWarnings = FALSE, recursive = TRUE))
+# Initialize directory
+dir.create("results/figures", showWarnings = FALSE, recursive = TRUE)
 Sys.setenv(VROOM_CONNECTION_SIZE = 5000000)
 
 
@@ -40,37 +37,17 @@ Sys.setenv(VROOM_CONNECTION_SIZE = 5000000)
 # --- Utility Functions ---
 # ==============================================================================
 
-#' Fetch or Load Flagellar KO Mapping from KEGG
-get_flagellar_mapping <- function(pathway_id, out_file) {
-  if (file.exists(out_file)) {
-    message("[-] Loading existing KEGG mapping table...")
-    return(read_csv(out_file, show_col_types = FALSE))
-  }
-
-  message("[-] Fetching Flagellar KOs from KEGG...")
-  # Get KO IDs for the pathway
-  flag_kos <- sub("ko:", "", unname(kegg_link_pathway_ko(pathway_id)))
-
-  # Get all KO descriptions safely
-  kegg_info <- tryCatch(
-    { x <- kegg_list_ko(); setNames(x, sub("ko:", "", names(x))) },
-    error = function(e) { setNames(rep(NA, length(flag_kos)), flag_kos) }
-  )
+#' Gene symbols of the flagellar KOs, from the local KEGG tables
+get_flagellar_mapping <- function(pathway_id) {
+  kegg_info <- kegg_list_ko()
+  names(kegg_info) <- sub("ko:", "", names(kegg_info))
 
   # Parse KEGG strings (e.g., "fliC, hag; flagellin [KO:K02406]")
-  parsed_info <- tibble(KO_ID = flag_kos) %>%
+  tibble(KO_ID = sub("ko:", "", unname(kegg_link_pathway_ko(pathway_id)))) %>%
     mutate(
-      raw_desc = kegg_info[KO_ID],
-      Gene_Symbol = str_extract(raw_desc, "^[^;]+(?=;)") %>% str_split(",") %>% map_chr(~trimws(.x[1])),
-      Description = str_extract(raw_desc, "(?<=;\\s)[^\\[]+") %>% str_remove_all("(?i)putative\\s+") %>% trimws()
-    ) %>%
-    replace_na(list(Gene_Symbol = "", Description = "Unknown")) %>%
-    select(KO_ID, Gene_Symbol, Description)
-
-  write_csv(parsed_info, out_file)
-  message("[-] Saved mapping table to ", out_file)
-
-  return(parsed_info)
+      Gene_Symbol = str_extract(kegg_info[KO_ID], "^[^;]+(?=;)") %>% str_split(",") %>% map_chr(~trimws(.x[1])),
+      Gene_Symbol = replace_na(Gene_Symbol, "")
+    )
 }
 
 #' Perform Hierarchical Clustering on Binary Matrix
@@ -118,7 +95,7 @@ main <- function() {
 
   # 2. Prepare Flagellar Mapping
   message("=== Step 2: Preparing Flagellar KO Mapping ===")
-  ko_mapping <- get_flagellar_mapping(CONFIG$kegg_pathway, CONFIG$mapping_file)
+  ko_mapping <- get_flagellar_mapping(CONFIG$kegg_pathway)
 
   # Subset matrix to target KOs and remove empty columns
   valid_flag_kos <- intersect(ko_mapping$KO_ID, colnames(ko_mat_binary))
@@ -187,7 +164,7 @@ main <- function() {
     )
 
   # Save Outputs
-  save_supp_figure(p_heatmap, sub("\\.pdf$", "", CONFIG$out_pdf), width = 180, height = 220)
+  save_supp_figure(p_heatmap, CONFIG$outfile, width = 180, height = 220)
 
   message("=== Pipeline Completed Successfully ===")
 }

@@ -29,7 +29,7 @@ source("scripts/00_plot_styles.R")
 write_genome_set_table <- function(df, file, genome_set) {
   df <- df %>% mutate(Genome_Set = genome_set, .before = 1)
   if (file.exists(file)) {
-    old <- read_csv(file, show_col_types = FALSE)
+    old <- data.table::fread(file) %>% as_tibble()  # read_csv misreads values < 1e-300
     if ("Genome_Set" %in% names(old)) df <- bind_rows(filter(old, Genome_Set != genome_set), df)
   }
   df %>%

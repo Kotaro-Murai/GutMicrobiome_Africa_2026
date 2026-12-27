@@ -180,4 +180,3 @@ effect_size_table <- map_dfr(names(indices), function(idx_label) {
 })
 
 write_csv(effect_size_table, "results/tables/Supplementary_Table_Alpha_Diversity_Effect_Sizes.csv")
-print(effect_size_table, n = Inf, width = Inf)
