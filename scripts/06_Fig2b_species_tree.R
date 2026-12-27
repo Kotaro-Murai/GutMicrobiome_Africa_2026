@@ -1,11 +1,11 @@
 # ==============================================================================
-# Script: 07_Fig2c_species_tree.R
+# Script: 06_Fig2b_species_tree.R
 # Author: Kotaro Murai
 # Description: LMM estimates of the tested species on the GTDB bacterial tree
-#              (Figure 2c).
+#              (Figure 2b).
 # Input: results/tables/lmm_results_species_wide.csv, data/mOTUs_3.0.0_GTDB_tax.tsv.gz,
 #        data/bac120_r207.tree, data/bac120_metadata_r207.tsv.gz
-# Output: results/figures/Figure2c_PhylogeneticTree_Barplot
+# Output: results/figures/Figure2b_PhylogeneticTree_Barplot
 # Run after: 05_Fig2a_species_lmm.R
 # ==============================================================================
 
@@ -286,11 +286,11 @@ p_final <- p3 +
 # 5. Save Output
 # ==============================================================================
 
-outfile_base <- "results/figures/Figure2c_PhylogeneticTree_Barplot"
+outfile_base <- "results/figures/Figure2b_PhylogeneticTree_Barplot"
 
 suppressWarnings({
   ggsave(paste0(outfile_base, ".pdf"), p_final, width = 140, height = 170, units = "mm", useDingbats = FALSE, bg = "transparent")
   ggsave(paste0(outfile_base, ".png"), p_final, width = 140, height = 170, units = "mm", dpi = 300, bg = "white")
 })
 
-cat("Successfully saved Figure 2c!\n")
+cat("Successfully saved Figure 2b!\n")

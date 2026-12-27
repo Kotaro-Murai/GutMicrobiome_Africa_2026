@@ -1,11 +1,11 @@
 # ==============================================================================
-# Script: 06_Fig2b_species_lollipop.R
+# Script: 07_Fig2c_species_lollipop.R
 # Description: Species enriched or depleted in Sub-Saharan Africa: FDR < 0.05 in
 #              both contrasts, same direction, and |estimate| > 0.1 for the smaller of the
-#              two estimates. The top 10 in each direction are plotted (Figure 2b).
+#              two estimates. The top 10 in each direction are plotted (Figure 2c).
 #              Rows are mOTUs; several mOTUs can share one GTDB species.
 # Input: results/tables/lmm_results_species_wide.csv, data/mOTUs_3.0.0_GTDB_tax.tsv.gz
-# Output: results/figures/Figure2b_Lollipop_Species
+# Output: results/figures/Figure2c_Lollipop_Species
 #         results/tables/Supplementary_Table_SSA_Specific_Species.csv
 #         results/tables/Supplementary_Table03_Species_LMM.csv (adds SSA_Category)
 # Run after: 05_Fig2a_species_lmm.R
@@ -27,7 +27,7 @@ cat("Loading LMM species results and taxonomy...\n")
 # Load the wide format results from Script 05
 results_wide <- read_csv("results/tables/lmm_results_species_wide.csv", show_col_types = FALSE)
 
-# Load taxonomy to get Phylum information (for consistent coloring with Fig 2c)
+# Load taxonomy to get Phylum information (for consistent coloring with Fig 2b)
 taxa_data <- read_tsv("data/mOTUs_3.0.0_GTDB_tax.tsv.gz", show_col_types = FALSE)
 if(!"id" %in% colnames(taxa_data)) colnames(taxa_data)[1] <- "id"
 
@@ -125,7 +125,7 @@ final_plot_data <- bind_rows(plot_enriched, plot_depleted) %>%
   )
 
 # ==============================================================================
-# 3. Apply Master Colors (Consistent with Script 07)
+# 3. Apply Master Colors (Consistent with Script 06)
 # ==============================================================================
 # Status colors (Africa vs Non-Africa)
 cols_status <- c("Enriched" =LMM_colors[["Enriched"]],
@@ -147,7 +147,7 @@ if(length(missing_phyla) > 0) {
 # ==============================================================================
 # 4. Visualization
 # ==============================================================================
-cat("Generating Figure 2b (Species Lollipop)...\n")
+cat("Generating Figure 2c (Species Lollipop)...\n")
 
 y_labels <- setNames(final_plot_data$clean_name, final_plot_data$unique_key)
 
@@ -176,8 +176,8 @@ p <- ggplot(final_plot_data, aes(x = estimate, y = unique_key)) +
   )
 
 # Save
-outfile <- "results/figures/Figure2b_Lollipop_Species"
+outfile <- "results/figures/Figure2c_Lollipop_Species"
 ggsave(paste0(outfile, ".pdf"), p, width = 88, height = 80, units = "mm", useDingbats = FALSE, bg = "transparent")
 ggsave(paste0(outfile, ".png"), p, width = 88, height = 80, units = "mm", dpi = 300, bg = "white")
 
-cat("Successfully saved Figure 2b!\n")
+cat("Successfully saved Figure 2c!\n")

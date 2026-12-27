@@ -258,6 +258,7 @@ cat(sprintf("\nWastewater vs human gut prevalence: Spearman rho = %.2f, P = %.3g
             ct$estimate, ct$p.value, nrow(ww_human)))
 
 p_corr <- ggplot(ww_human, aes(x = Human_Prevalence * 100, y = Prevalence * 100)) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "gray40", linewidth = 0.35) +
   geom_point(aes(color = Region, size = n_Samples), alpha = 0.9) +
   ggrepel::geom_text_repel(aes(label = Country), size = 6 / .pt, segment.size = 0.15,
                            min.segment.length = 0, max.overlaps = Inf,

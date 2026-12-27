@@ -194,7 +194,7 @@ supp_table_3 <- results_wide %>%
   ) %>%
   arrange(FDR_SSA_vs_ONI)
 
-# 06_Fig2b_species_lollipop.R adds the SSA_Category column (enriched / depleted)
+# 07_Fig2c_species_lollipop.R adds the SSA_Category column (enriched / depleted)
 write_csv(supp_table_3, "results/tables/Supplementary_Table03_Species_LMM.csv")
 cat("Supplementary Table 3 saved.\n")
 
